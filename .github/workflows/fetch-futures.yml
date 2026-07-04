@@ -1,0 +1,31 @@
+name: 采集期货行情
+
+on:
+  schedule:
+    # 每天 11:25 和 14:55 触发（提前5分钟，确保开盘后数据稳定）
+    - cron: '25 3 * * *'    # 北京时间 11:25 = UTC 03:25
+    - cron: '55 6 * * *'    # 北京时间 14:55 = UTC 06:55
+  workflow_dispatch:        # 支持手动触发
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: 安装依赖
+        run: pip install requests
+
+      - name: 采集并写入
+        env:
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_APP_TOKEN: ${{ secrets.FEISHU_APP_TOKEN }}
+          FEISHU_TABLE_ID: ${{ secrets.FEISHU_TABLE_ID }}
+        run: python main.py

@@ -1,0 +1,12 @@
+"""
+飞书配置 — 将本文件复制为 config.py，填入真实值
+"""
+
+# 飞书应用凭证（从飞书开发者后台获取）
+FEISHU_APP_ID = "your_app_id_here"
+FEISHU_APP_SECRET = "your_app_secret_here"
+
+# 飞书多维表格 ID
+# 从表格 URL 提取：https://xxx.feishu.cn/base/<APP_TOKEN>/table/<TABLE_ID>
+FEISHU_APP_TOKEN = "your_base_app_token_here"
+FEISHU_TABLE_ID = "your_table_id_here"
