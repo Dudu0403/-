@@ -3,43 +3,46 @@
 螺纹钢基差跟踪 — 主程序
 抓取期货行情并写入飞书多维表格
 """
-import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
 from scripts.fetch_futures import fetch_rebar_price, fetch_hot_coil_price
 from scripts.feishu_writer import write_futures_data
 
-# 支持从环境变量读取配置（GitHub Actions 中使用）
-if os.getenv("FEISHU_APP_ID"):
-    import scripts.config as config
-    config.FEISHU_APP_ID = os.environ["FEISHU_APP_ID"]
-    config.FEISHU_APP_SECRET = os.environ["FEISHU_APP_SECRET"]
-    config.FEISHU_APP_TOKEN = os.environ["FEISHU_APP_TOKEN"]
-    config.FEISHU_TABLE_ID = os.environ["FEISHU_TABLE_ID"]
+# 北京时间 (UTC+8)
+BEIJING_TZ = timezone(timedelta(hours=8))
+
+
+def now_beijing() -> datetime:
+    """返回当前北京时间（带时区信息）"""
+    return datetime.now(BEIJING_TZ)
 
 
 def get_time_point() -> str:
-    """根据当前时间判断属于哪个采集点"""
-    hour = datetime.now().hour
-    minute = datetime.now().minute
-    if hour == 11:
+    """根据当前北京时间判断属于哪个采集点
+
+    期货交易时间：
+      上午 9:00 ~ 11:30，下午 13:30 ~ 15:00
+    采集窗口：
+      11:00~11:35 → "11:30"
+      14:55~15:xx → "15:00"
+    """
+    now = now_beijing()
+    hour = now.hour
+    minute = now.minute
+
+    if hour == 11 and minute <= 35:
         return "11:30"
-    elif hour == 15:
+    elif hour == 15 or (hour == 14 and minute >= 55):
         return "15:00"
-    elif hour == 14 and minute >= 55:
-        return "15:00"
-    elif hour == 11 and minute <= 35:
-        return "11:30"
     else:
         # 非采集时间，按最近的采集点处理
-        if hour < 13:
-            return "11:30"
-        else:
-            return "15:00"
+        return "11:30" if hour < 13 else "15:00"
 
 
 def main():
-    print(f"=== 螺纹钢基差采集 === {datetime.now().isoformat()} ===")
+    start = now_beijing()
+    print(f"=== 螺纹钢基差采集 === {start.isoformat()} ===")
 
     try:
         # 1. 抓取期货价格
@@ -52,8 +55,8 @@ def main():
         print(f"  热卷: {hc}")
         print(f"  卷螺差: {hc - rebar}")
 
-        # 2. 写入飞书
-        today = datetime.now().strftime("%Y-%m-%d")
+        # 2. 写入飞书（使用北京时间）
+        today = start.strftime("%Y-%m-%d")
         time_point = get_time_point()
         print(f"正在写入飞书 ({today} {time_point})...")
 

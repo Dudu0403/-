@@ -4,6 +4,7 @@
 import json
 import os
 import requests
+from datetime import datetime, timezone, timedelta
 
 # 如果已通过环境变量设置，则不使用 config.py
 if not os.getenv("FEISHU_APP_ID"):
@@ -16,6 +17,16 @@ else:
 
 # 飞书开放 API 基础地址
 BASE_URL = "https://open.feishu.cn/open-apis"
+
+# 北京时间 (UTC+8)
+BEIJING_TZ = timezone(timedelta(hours=8))
+
+
+def _date_to_timestamp(date_str: str) -> int:
+    """将 YYYY-MM-DD 日期字符串转为北京时间午夜的 Unix 时间戳（秒）"""
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    dt_beijing = dt.replace(tzinfo=BEIJING_TZ)
+    return int(dt_beijing.timestamp())
 
 
 def get_tenant_token() -> str:
@@ -63,7 +74,7 @@ def write_futures_data(
 
     payload = {
         "fields": {
-            "日期": int(date.replace("-", "")),  # 飞书日期字段接受 YYYYMMDD 整数
+            "日期": _date_to_timestamp(date),  # Unix 时间戳（秒）
             "时间点": time_point,
             "螺纹期货": rebar_price,
             "热卷期货": hc_price,

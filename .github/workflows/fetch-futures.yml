@@ -20,10 +20,11 @@ jobs:
           python-version: '3.10'
 
       - name: 安装依赖
-        run: pip install requests
+        run: pip install requests akshare
 
       - name: 采集并写入
         env:
+          TZ: Asia/Shanghai
           FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
           FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
           FEISHU_APP_TOKEN: ${{ secrets.FEISHU_APP_TOKEN }}

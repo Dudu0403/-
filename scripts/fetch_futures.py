@@ -1,54 +1,66 @@
 """
 期货价格抓取模块
-使用新浪财经免费 API 获取上期所主力合约行情
+使用 AKShare 获取上期所（SHFE）主力合约行情
+数据最终来源：上海期货交易所
+
+策略：
+  1. 优先获取 1 分钟实时行情（日内数据，最新价）
+  2. 若实时数据非当日，使用日线结算价（节假日/收盘后）
 """
 
-import requests
-import re
+import akshare as ak
+from datetime import datetime, timezone, timedelta
+
+# 北京时间 (UTC+8)
+BEIJING_TZ = timezone(timedelta(hours=8))
+
+
+def _now_beijing() -> str:
+    """返回当前北京时间日期 YYYY-MM-DD"""
+    return datetime.now(BEIJING_TZ).strftime("%Y-%m-%d")
 
 
 def fetch_futures_price(code: str) -> float:
     """
-    从新浪财经获取期货主力合约最新价
+    获取期货主力合约最新价（上期所数据）
 
     Args:
         code: 合约代码，如 "RB0"（螺纹钢连续）、"HC0"（热卷连续）
 
     Returns:
-        最新价（float），失败时抛出异常
+        最新价（float）
 
-    API 说明：
-        新浪财经期货行情 API:
-        GET https://hq.sinajs.cn/list=<code>
-        返回格式: var hq_str_<code>="名称,开盘,最高,最低,昨收,买价,卖价,最新价,...";
+    Raises:
+        ValueError: 无法获取有效行情数据
+
+    Data sources:
+        1. 优先：Sina 1分钟K线实时行情（AKShare 封装）
+        2. 备选：日线结算价（节假日或无日内数据时）
     """
-    url = f"https://hq.sinajs.cn/list={code}"
-    headers = {
-        "Referer": "https://finance.sina.com.cn",
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/120.0.0.0 Safari/537.36"
-        ),
-    }
+    today_str = _now_beijing()
 
-    resp = requests.get(url, headers=headers, timeout=10)
-    resp.encoding = "gbk"
-    resp.raise_for_status()
+    # ── 方案1：1分钟实时行情 ──
+    try:
+        df_minute = ak.futures_zh_minute_sina(symbol=code, period='1')
+        if df_minute is not None and not df_minute.empty:
+            latest = df_minute.iloc[-1]
+            bar_date = str(latest['datetime'])[:10]
 
-    # 解析返回的 JS 变量
-    # 格式: var hq_str_RB0="螺纹钢连续,3360,3361,3340,3350,...";
-    match = re.search(r'hq_str_\w+="([^"]+)"', resp.text)
-    if not match:
-        raise ValueError(f"无法解析行情数据: {resp.text[:200]}")
+            if bar_date == today_str:
+                return float(latest['close'])
+            # 数据非当日 → 用日线更可靠
+    except Exception:
+        pass
 
-    fields = match.group(1).split(",")
-    # 新浪期货行情：字段索引3为最新价（当前价）
-    if len(fields) < 10:
-        raise ValueError(f"数据字段不足: {fields}")
+    # ── 方案2：日线结算价（备选） ──
+    df_daily = ak.futures_zh_daily_sina(symbol=code)
+    if df_daily is None or df_daily.empty:
+        raise ValueError(f"无法获取 {code} 的行情数据")
 
-    latest = float(fields[3])
-    return latest
+    latest_day = df_daily.iloc[-1]
+    # 使用收盘价（close），备选结算价（settle）
+    price = latest_day.get('close') or latest_day.get('settle')
+    return float(price)
 
 
 def fetch_rebar_price() -> float:
@@ -62,12 +74,11 @@ def fetch_hot_coil_price() -> float:
 
 
 if __name__ == "__main__":
-    # 测试
     try:
         rb = fetch_rebar_price()
         hc = fetch_hot_coil_price()
         print(f"螺纹钢主力: {rb}")
-        print(f"热卷主力: {hc}")
-        print(f"卷螺差: {hc - rb}")
+        print(f"热卷主力:   {hc}")
+        print(f"卷螺差:     {hc - rb}")
     except Exception as e:
         print(f"获取失败: {e}")
