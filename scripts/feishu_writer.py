@@ -38,9 +38,10 @@ BASE_URL = "https://open.feishu.cn/open-apis"
 BEIJING_TZ = timezone(timedelta(hours=8))
 
 
-def _format_date(date_str: str) -> str:
-    """返回 YYYY-MM-DD 格式日期字符串（飞书日期字段原生支持，无时区歧义）"""
-    return date_str
+def _format_date(date_str: str) -> int:
+    """返回日期对应的 Unix 时间戳（秒），使用 UTC 午夜避免时区偏移"""
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    return int(dt.replace(tzinfo=timezone.utc).timestamp())
 
 
 def get_tenant_token() -> str:
@@ -88,7 +89,7 @@ def write_futures_data(
 
     payload = {
         "fields": {
-            "日期": _format_date(date),  # 日期字符串 YYYY-MM-DD
+            "日期": _format_date(date),  # Unix 时间戳（秒，UTC 午夜）
             "时间点": time_point,
             "螺纹期货": rebar_price,
             "热卷期货": hc_price,
