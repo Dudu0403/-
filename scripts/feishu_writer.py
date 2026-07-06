@@ -6,14 +6,30 @@ import os
 import requests
 from datetime import datetime, timezone, timedelta
 
-# 如果已通过环境变量设置，则不使用 config.py
-if not os.getenv("FEISHU_APP_ID"):
-    from scripts.config import FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_APP_TOKEN, FEISHU_TABLE_ID
-else:
-    FEISHU_APP_ID = os.environ["FEISHU_APP_ID"]
-    FEISHU_APP_SECRET = os.environ["FEISHU_APP_SECRET"]
-    FEISHU_APP_TOKEN = os.environ["FEISHU_APP_TOKEN"]
-    FEISHU_TABLE_ID = os.environ["FEISHU_TABLE_ID"]
+# 优先从环境变量读取（GitHub Actions），否则从 config.py 读取（本地开发）
+FEISHU_APP_ID = os.environ.get("FEISHU_APP_ID") or ""
+FEISHU_APP_SECRET = os.environ.get("FEISHU_APP_SECRET") or ""
+FEISHU_APP_TOKEN = os.environ.get("FEISHU_APP_TOKEN") or ""
+FEISHU_TABLE_ID = os.environ.get("FEISHU_TABLE_ID") or ""
+
+if not FEISHU_APP_ID:
+    try:
+        from scripts.config import (
+            FEISHU_APP_ID as _ID,
+            FEISHU_APP_SECRET as _SECRET,
+            FEISHU_APP_TOKEN as _TOKEN,
+            FEISHU_TABLE_ID as _TABLE,
+        )
+        FEISHU_APP_ID = _ID
+        FEISHU_APP_SECRET = _SECRET
+        FEISHU_APP_TOKEN = _TOKEN
+        FEISHU_TABLE_ID = _TABLE
+    except (ImportError, ModuleNotFoundError):
+        raise RuntimeError(
+            "飞书凭证未配置！请在 GitHub 仓库 Settings → Secrets and variables → Actions 中设置：\n"
+            "  FEISHU_APP_ID\n  FEISHU_APP_SECRET\n  FEISHU_APP_TOKEN\n  FEISHU_TABLE_ID\n"
+            "或在本地创建 scripts/config.py（参考 config.py.example）"
+        )
 
 # 飞书开放 API 基础地址
 BASE_URL = "https://open.feishu.cn/open-apis"
