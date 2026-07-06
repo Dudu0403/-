@@ -39,9 +39,9 @@ BEIJING_TZ = timezone(timedelta(hours=8))
 
 
 def _format_date(date_str: str) -> int:
-    """返回日期对应的 Unix 时间戳（秒），使用 UTC 午夜避免时区偏移"""
+    """返回日期对应的 Unix 时间戳（毫秒），飞书 DateTime 字段需毫秒级时间戳"""
     dt = datetime.strptime(date_str, "%Y-%m-%d")
-    return int(dt.replace(tzinfo=timezone.utc).timestamp())
+    return int(dt.replace(tzinfo=timezone.utc).timestamp()) * 1000
 
 
 def get_tenant_token() -> str:
@@ -89,7 +89,7 @@ def write_futures_data(
 
     payload = {
         "fields": {
-            "日期": _format_date(date),  # Unix 时间戳（秒，UTC 午夜）
+            "日期": _format_date(date),  # 毫秒级时间戳（飞书 DateTime 字段）
             "时间点": time_point,
             "螺纹期货": rebar_price,
             "热卷期货": hc_price,
